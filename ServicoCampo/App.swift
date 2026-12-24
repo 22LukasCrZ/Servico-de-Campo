@@ -107,10 +107,24 @@ enum JWLinks {
 
     static let jwLibraryAppStore = URL(string: "https://apps.apple.com/br/app/jw-library/id672417831")!
 
-    // Abre SOMENTE o app JW Library (jwlibrary://), sem link finder
-    // que redirecionava pro site. completion(false) = não instalado.
+    // Abre SOMENTE o app JW Library, da forma menos invasiva possível.
+    //
+    // Investigação: o JW Library não publica nenhuma rota pra tela
+    // inicial dele (não existe jwlibrary://home nem parecido). As
+    // únicas rotas conhecidas são as de compartilhamento
+    // "jwlibrary:///finder?srcid=jwlshare&..." (texto diário, Bíblia,
+    // publicações), que o app processa como link de conteúdo — e,
+    // quando não resolve, ele mesmo abre o jw.org no navegador.
+    // O esquema pelado "jwlibrary://" também é tratado como finder
+    // vazio por algumas versões, com o mesmo redirecionamento.
+    // "jwlibrary:///" (caminho raiz, sem finder e sem parâmetros) é
+    // a forma mais neutra: pede só pra abrir o app. Se mesmo assim o
+    // JW Library pular pro site, é comportamento do próprio app, que
+    // nenhum outro app consegue impedir. Nenhum fallback nosso abre o
+    // site automaticamente — só com toque do Lucas.
+    // completion(false) = não instalado.
     static func openJWLibraryApp(completion: @escaping (Bool) -> Void) {
-        let app = URL(string: "jwlibrary://")!
+        let app = URL(string: "jwlibrary:///")!
         guard UIApplication.shared.canOpenURL(app) else {
             completion(false)
             return
@@ -126,6 +140,7 @@ enum JWLinks {
 struct JWLinkButtons: View {
     var libraryURL: URL
     var libraryTitle: String = "Biblioteca On-line"
+    var showAppNote: Bool = false
     @State private var webSheet: WebSheet? = nil
     @State private var showNotInstalled = false
 
@@ -154,6 +169,11 @@ struct JWLinkButtons: View {
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.bordered)
+            if showAppNote {
+                Text("“App JW Library” só pede pra abrir o aplicativo, sem link de conteúdo. O JW Library não oferece um endereço público pra tela inicial dele; se ele abrir e pular pro site jw.org, é o próprio JW Library fazendo isso — feche a aba do site e volte ao app, que ele estará aberto. Site e Biblioteca são os botões separados acima.")
+                    .font(.footnote)
+                    .foregroundColor(.secondary)
+            }
         }
         .sheet(item: $webSheet) { sheet in
             NavigationStack {

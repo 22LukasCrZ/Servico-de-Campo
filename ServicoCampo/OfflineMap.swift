@@ -376,21 +376,27 @@ struct OfflineMapView: View {
                                 Button {
                                     selectedPerson = person
                                 } label: {
-                                    VStack(spacing: 0) {
+                                    VStack(spacing: 1) {
                                         Image(systemName: person.kind == .estudo
                                               ? "book.circle.fill"
                                               : "mappin.circle.fill")
-                                            .font(.title2)
+                                            .font(.system(size: 30))
                                             .foregroundColor(
                                                 person.kind == .estudo
                                                 ? .purple : .teal)
                                             .background(Circle().fill(.white))
                                         Text(person.name)
                                             .font(.caption2.bold())
+                                            .lineLimit(1)
                                             .padding(.horizontal, 4)
+                                            .padding(.vertical, 1)
                                             .background(.thinMaterial)
                                             .cornerRadius(4)
                                     }
+                                    // Tamanho FIXO na tela: contra-escala
+                                    // o zoom da imagem, senão o pino e o
+                                    // rótulo ficam gigantes (print do Lucas).
+                                    .scaleEffect(1 / max(scale, 0.01))
                                 }
                                 .position(x: fraction.x * side,
                                           y: fraction.y * side)
@@ -405,6 +411,8 @@ struct OfflineMapView: View {
                                 .fill(Color.blue)
                                 .overlay(Circle().stroke(.white, lineWidth: 3))
                                 .frame(width: 18, height: 18)
+                                // Posição GPS também com tamanho fixo.
+                                .scaleEffect(1 / max(scale, 0.01))
                                 .position(x: fraction.x * side,
                                           y: fraction.y * side)
                         }

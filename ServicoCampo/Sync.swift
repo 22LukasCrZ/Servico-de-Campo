@@ -165,6 +165,29 @@ final class SyncEngine: ObservableObject {
             .filter { person in alive(person.id, updatedAt: person.updatedAt) }
             .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
 
+        var plansById: [UUID: PlanEntry] = [:]
+        for plan in local.plans + remote.plans {
+            if let existing = plansById[plan.id] {
+                if plan.updatedAt > existing.updatedAt { plansById[plan.id] = plan }
+            } else {
+                plansById[plan.id] = plan
+            }
+        }
+        result.plans = plansById.values
+            .filter { plan in alive(plan.id, updatedAt: plan.updatedAt) }
+            .sorted { $0.date < $1.date }
+
+        switch (local.template, remote.template) {
+        case let (l?, r?):
+            result.template = l.updatedAt >= r.updatedAt ? l : r
+        case let (l?, nil):
+            result.template = l
+        case let (nil, r?):
+            result.template = r
+        case (nil, nil):
+            result.template = nil
+        }
+
         result.prefs = local.prefs.updatedAt >= remote.prefs.updatedAt
             ? local.prefs : remote.prefs
         return result
@@ -199,6 +222,7 @@ final class SyncEngine: ObservableObject {
 extension AppData: Equatable {
     static func == (lhs: AppData, rhs: AppData) -> Bool {
         lhs.entries == rhs.entries && lhs.people == rhs.people
+            && lhs.plans == rhs.plans && lhs.template == rhs.template
             && lhs.prefs == rhs.prefs && lhs.tombstones == rhs.tombstones
     }
 }

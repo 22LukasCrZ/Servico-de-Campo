@@ -96,11 +96,86 @@ struct Prefs: Codable, Equatable {
     }
 }
 
-struct AppData: Codable {
+// MARK: - Programação (previsão — NÃO entra no relatório oficial)
+
+enum PlanActivity: String, Codable, CaseIterable {
+    case campo = "Campo"
+    case revisitas = "Revisitas"
+    case estudos = "Estudos"
+    case testemunhoPublico = "Testemunho público"
+    case outro = "Outro"
+
+    var icon: String {
+        switch self {
+        case .campo: return "figure.walk"
+        case .revisitas: return "person.crop.circle.badge.clock"
+        case .estudos: return "book.fill"
+        case .testemunhoPublico: return "megaphone.fill"
+        case .outro: return "calendar.badge.clock"
+        }
+    }
+}
+
+struct PlanEntry: Identifiable, Codable, Equatable {
+    var id: UUID = UUID()
+    var date: Date = Date()              // dia programado
+    var startMinutes: Int? = nil         // minutos desde a meia-noite
+    var endMinutes: Int? = nil
+    var plannedMinutes: Int = 120        // duração planejada
+    var activity: PlanActivity = .campo
+    var notes: String = ""
+    var updatedAt: Date = Date()
+
+    var timeLabel: String? {
+        guard let start = startMinutes, let end = endMinutes else { return nil }
+        func hhmm(_ m: Int) -> String {
+            String(format: "%02d:%02d", (m / 60) % 24, m % 60)
+        }
+        return "\(hhmm(start))–\(hhmm(end))"
+    }
+}
+
+// Modelo semanal recorrente: um item por dia da semana (0=segunda … 6=domingo).
+struct TemplateDay: Codable, Equatable, Identifiable {
+    var id: UUID = UUID()
+    var weekdayIndex: Int = 0
+    var startMinutes: Int? = nil
+    var endMinutes: Int? = nil
+    var plannedMinutes: Int = 120
+    var activity: PlanActivity = .campo
+    var notes: String = ""
+}
+
+struct WeeklyTemplate: Codable, Equatable {
+    var days: [TemplateDay] = []
+    var updatedAt: Date = Date()
+}
+
+struct AppData: Encodable {
     var entries: [ReportEntry] = []
     var people: [Person] = []
+    var plans: [PlanEntry] = []
+    var template: WeeklyTemplate? = nil
     var prefs: Prefs = Prefs()
     var tombstones: [String: Date] = [:]   // id -> quando foi excluído
+}
+
+// Decodificação tolerante: backups/sincronizações antigos não têm
+// "plans"/"template" e precisam continuar abrindo.
+extension AppData: Decodable {
+    enum CodingKeys: String, CodingKey {
+        case entries, people, plans, template, prefs, tombstones
+    }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        entries = try c.decodeIfPresent([ReportEntry].self, forKey: .entries) ?? []
+        people = try c.decodeIfPresent([Person].self, forKey: .people) ?? []
+        plans = try c.decodeIfPresent([PlanEntry].self, forKey: .plans) ?? []
+        template = try c.decodeIfPresent(WeeklyTemplate.self, forKey: .template)
+        prefs = try c.decodeIfPresent(Prefs.self, forKey: .prefs) ?? Prefs()
+        tombstones = try c.decodeIfPresent([String: Date].self,
+                                           forKey: .tombstones) ?? [:]
+    }
 }
 
 // MARK: - Store
@@ -170,6 +245,45 @@ final class Store: ObservableObject {
         data.people.removeAll { $0.id == person.id }
         data.tombstones[person.id.uuidString] = Date()
         Notifications.cancel(for: person)
+    }
+
+    // Programação (previsão — separada das horas trabalhadas)
+    func upsertPlan(_ plan: PlanEntry) {
+        var p = plan
+        p.updatedAt = Date()
+        if let i = data.plans.firstIndex(where: { $0.id == p.id }) {
+            data.plans[i] = p
+        } else {
+            data.plans.append(p)
+        }
+        data.tombstones.removeValue(forKey: p.id.uuidString)
+    }
+
+    func deletePlan(_ plan: PlanEntry) {
+        data.plans.removeAll { $0.id == plan.id }
+        data.tombstones[plan.id.uuidString] = Date()
+    }
+
+    func setTemplate(_ template: WeeklyTemplate?) {
+        var t = template
+        t?.updatedAt = Date()
+        data.template = t
+    }
+
+    func plans(on day: Date) -> [PlanEntry] {
+        data.plans.filter { Calendar.current.isDate($0.date, inSameDayAs: day) }
+            .sorted { ($0.startMinutes ?? 0) < ($1.startMinutes ?? 0) }
+    }
+
+    func plannedMinutes(on day: Date) -> Int {
+        plans(on: day).reduce(0) { $0 + $1.plannedMinutes }
+    }
+
+    func plannedMinutes(inMonthOf date: Date) -> Int {
+        let cal = Calendar.current
+        return data.plans
+            .filter { cal.isDate($0.date, equalTo: date, toGranularity: .month) }
+            .reduce(0) { $0 + $1.plannedMinutes }
     }
 
     func setPrefs(_ prefs: Prefs) {

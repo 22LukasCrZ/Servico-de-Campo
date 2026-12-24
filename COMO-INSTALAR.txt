@@ -1,3 +1,36 @@
+ATUALIZAÇÃO (pino do mapa offline, JW Library e Programação)
+=============================================================
+1. No repo servico-campo: Add file > Upload files, arrasta o conteúdo
+   extraído do ZIP novo por cima do antigo e clica Commit changes.
+2. No Codemagic: Start new build (branch main) e baixa o
+   ServicoCampo.ipa novo.
+3. No Sideloadly: instala POR CIMA, sem apagar o app — dados
+   continuam e renova os 7 dias.
+
+O que mudou:
+- PINO DO MAPA OFFLINE: o pino, o nome e o ponto do GPS agora têm
+  tamanho fixo na tela — não crescem mais junto com o zoom da imagem.
+- APP JW LIBRARY: o botão agora pede só pra abrir o aplicativo, da
+  forma mais neutra possível, sem link de conteúdo e sem abrir o
+  site automaticamente. Limitação honesta: o JW Library não oferece
+  um endereço público pra tela inicial dele; se ele abrir e pular
+  pro site jw.org, é o próprio JW Library fazendo isso — feche a aba
+  do site e volte ao app, que ele estará aberto. "Site jw.org" e
+  "Biblioteca On-line" continuam botões separados.
+- PROGRAMAÇÃO DA SEMANA (novo, na aba Relatório): o Relatório agora
+  tem duas partes — "Horas trabalhadas" (o relatório de verdade) e
+  "Programação" (previsão editável da semana). Na Programação você
+  define por dia o horário ou a duração planejada, o tipo de
+  atividade (campo, revisitas, estudos, testemunho público) e uma
+  anotação; pode copiar a semana anterior, salvar uma semana como
+  modelo e aplicar o modelo em outras semanas. Mostra programado x
+  realizado por dia, na semana e no mês, e a projeção do mês se
+  cumprir o resto da programação, comparada à sua meta. A
+  programação NÃO entra no relatório oficial nem nas horas
+  trabalhadas. No calendário mensal, ponto preenchido = trabalhado,
+  anel laranja vazado = programado. Sincroniza pelo iCloud e entra
+  no backup junto com o resto.
+
 CORREÇÕES (texto diário, mapa offline e links separados)
 ==========================================================
 1. No repo servico-campo: Add file > Upload files, arrasta o conteúdo
@@ -34,6 +67,10 @@ O que ele faz
   colocadas, vídeos mostrados, revisitas, estudos bíblicos e anotações.
   Resumo do mês com copiar/compartilhar e total do ano de serviço
   (setembro a agosto).
+- Programação da semana (previsão editável, separada das horas
+  trabalhadas): planeje cada dia, copie a semana anterior ou aplique
+  um modelo semanal, compare programado x realizado e veja a
+  projeção do mês em relação à meta. Não entra no relatório oficial.
 - Temporizador: iniciar, pausar, continuar e encerrar lançando o tempo
   direto no relatório do dia (sobrevive a fechar o app).
 - Calendário mensal com as horas de cada dia; toque num dia pra ver e
@@ -104,9 +141,11 @@ Observações honestas
 --------------------
 - O texto diário é buscado na hora na Biblioteca On-line oficial
   (wol.jw.org) e guardado só no aparelho pra leitura offline.
-- "App JW Library" abre só o aplicativo; site e biblioteca são
-  botões separados. Se o app não estiver instalado, o botão oferece
-  baixar na App Store.
+- "App JW Library" só pede pra abrir o aplicativo; site e biblioteca
+  são botões separados. Se o app não estiver instalado, o botão
+  oferece baixar na App Store. O JW Library não tem endereço público
+  pra tela inicial dele: se ele pular pro site ao abrir, é
+  comportamento do próprio app.
 - O mapa offline são imagens fixas do mapa da Apple em 3 níveis ao
   redor de cada endereço baixado — não é a cidade inteira nem rota
   offline (pra rota, baixe a área no app Mapas da Apple).

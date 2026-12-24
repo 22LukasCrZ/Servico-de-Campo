@@ -469,7 +469,7 @@ struct PeopleMapView: View {
                         } label: {
                             Image(systemName: person.kind == .estudo
                                   ? "book.circle.fill" : "mappin.circle.fill")
-                                .font(.title)
+                                .font(.system(size: 26))
                                 .foregroundColor(person.kind == .estudo ? .purple : .teal)
                                 .background(Circle().fill(.white))
                         }

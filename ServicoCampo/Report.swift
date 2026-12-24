@@ -6,28 +6,44 @@ struct ReportView: View {
     @State private var selectedDay: Date? = nil
     @State private var editing: ReportEntry? = nil
     @State private var showShare = false
+    @State private var section = 0   // 0 = horas trabalhadas, 1 = programação
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
-                    monthHeader
-                    calendarGrid
-                    summaryCard
-                    dayEntries
-                    serviceYearCard
+                    // Divisão clara: o que foi trabalhado de fato × a
+                    // programação (previsão editável da semana).
+                    Picker("Seção", selection: $section) {
+                        Label("Horas trabalhadas",
+                              systemImage: "checkmark.circle.fill").tag(0)
+                        Label("Programação",
+                              systemImage: "calendar.badge.clock").tag(1)
+                    }
+                    .pickerStyle(.segmented)
+                    if section == 0 {
+                        monthHeader
+                        calendarGrid
+                        summaryCard
+                        dayEntries
+                        serviceYearCard
+                    } else {
+                        ScheduleView()
+                    }
                 }
                 .padding()
             }
             .navigationTitle("Relatório")
             .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    Button {
-                        var entry = ReportEntry()
-                        entry.date = selectedDay ?? Date()
-                        editing = entry
-                    } label: {
-                        Image(systemName: "plus")
+                if section == 0 {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button {
+                            var entry = ReportEntry()
+                            entry.date = selectedDay ?? Date()
+                            editing = entry
+                        } label: {
+                            Image(systemName: "plus")
+                        }
                     }
                 }
             }
@@ -86,6 +102,20 @@ struct ReportView: View {
                     dayCell(date: date, day: day)
                 }
             }
+            HStack(spacing: 14) {
+                HStack(spacing: 4) {
+                    Circle().fill(Color.teal).frame(width: 7, height: 7)
+                    Text("trabalhado")
+                }
+                HStack(spacing: 4) {
+                    Circle().stroke(planColor, lineWidth: 1.5)
+                        .frame(width: 7, height: 7)
+                    Text("programado (previsão)")
+                }
+                Spacer()
+            }
+            .font(.caption2)
+            .foregroundColor(.secondary)
         }
         .padding()
         .background(Color(.secondarySystemBackground))
@@ -94,6 +124,7 @@ struct ReportView: View {
 
     private func dayCell(date: Date, day: Int) -> some View {
         let minutes = store.minutes(on: date)
+        let planned = store.plannedMinutes(on: date)
         let isToday = Calendar.current.isDateInToday(date)
         let isSelected = selectedDay.map { Calendar.current.isDate($0, inSameDayAs: date) } ?? false
         let intensity = min(1.0, Double(minutes) / 240.0)
@@ -106,8 +137,24 @@ struct ReportView: View {
                 Text(minutes > 0 ? formatMinutes(minutes) : "·")
                     .font(.caption2)
                     .foregroundColor(minutes > 0 ? .primary : .secondary)
+                // Marcadores: preenchido = trabalhado,
+                // vazado (anel laranja) = programado (previsão).
+                HStack(spacing: 3) {
+                    if minutes > 0 {
+                        Circle().fill(Color.teal)
+                            .frame(width: 6, height: 6)
+                    }
+                    if planned > 0 {
+                        Circle()
+                            .stroke(planColor, lineWidth: 1.5)
+                            .frame(width: 6, height: 6)
+                    }
+                    if minutes == 0 && planned == 0 {
+                        Color.clear.frame(width: 6, height: 6)
+                    }
+                }
             }
-            .frame(maxWidth: .infinity, minHeight: 44)
+            .frame(maxWidth: .infinity, minHeight: 50)
             .background(
                 RoundedRectangle(cornerRadius: 10)
                     .fill(Color.teal.opacity(minutes > 0 ? 0.15 + 0.45 * intensity : 0))

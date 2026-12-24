@@ -9,7 +9,8 @@ struct ResourcesView: View {
         NavigationStack {
             List {
                 Section("Links oficiais") {
-                    JWLinkButtons(libraryURL: JWLinks.wolLibrary)
+                    JWLinkButtons(libraryURL: JWLinks.wolLibrary,
+                                  showAppNote: true)
                 }
                 Section("Texto diário") {
                     Button {
