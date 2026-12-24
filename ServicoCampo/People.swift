@@ -94,6 +94,9 @@ struct PersonDetailView: View {
     @State private var editing = false
     @State private var newNote = ""
     @State private var markingDone = false
+    @State private var showOfflineMap = false
+    @StateObject private var offlineTiles = OfflineTileStore()
+    @State private var confirmOfflineDownload = false
     @State private var nextInDays = 7
     @State private var addToReport = true
 
@@ -141,6 +144,24 @@ struct PersonDetailView: View {
                                 openRoute(lat: lat, lon: lon, name: person.name)
                             } label: {
                                 Label("Traçar rota no Mapas", systemImage: "arrow.triangle.turn.up.right.diamond.fill")
+                            }
+                            Button {
+                                confirmOfflineDownload = true
+                            } label: {
+                                Label(offlineTiles.area(forPersonName: person.name) == nil
+                                      ? "Baixar mapa offline deste endereço"
+                                      : "Mapa offline baixado (baixar de novo)",
+                                      systemImage: "arrow.down.circle.fill")
+                            }
+                            Button {
+                                showOfflineMap = true
+                            } label: {
+                                Label("Abrir mapa offline", systemImage: "map.fill")
+                            }
+                            if offlineTiles.downloading {
+                                Text(offlineTiles.progressText)
+                                    .font(.footnote)
+                                    .foregroundColor(.secondary)
                             }
                         }
                         if !person.phone.isEmpty {
@@ -190,6 +211,25 @@ struct PersonDetailView: View {
                 }
                 .sheet(isPresented: $markingDone) {
                     markDoneSheet(person: person)
+                }
+                .sheet(isPresented: $showOfflineMap) {
+                    OfflineMapView()
+                }
+                .alert("Baixar mapa offline",
+                       isPresented: $confirmOfflineDownload) {
+                    Button("Baixar") {
+                        if let lat = person.latitude, let lon = person.longitude {
+                            offlineTiles.download(name: person.name,
+                                                  latitude: lat,
+                                                  longitude: lon)
+                        }
+                    }
+                    Button("Cancelar", role: .cancel) {}
+                } message: {
+                    let est = offlineTiles.estimate(
+                        latitude: person.latitude ?? 0,
+                        longitude: person.longitude ?? 0)
+                    Text("Área ao redor de \(person.name): cerca de \(est.tiles) pedaços de mapa, uns \(String(format: "%.1f", est.megabytes)) MB. Depois funciona sem internet, com pinos e sua posição do GPS.")
                 }
             } else {
                 Text("Pessoa não encontrada.")
@@ -396,6 +436,12 @@ final class LocationManager: NSObject, ObservableObject, CLLocationManagerDelega
         manager.requestLocation()
     }
 
+    func startUpdating() {
+        manager.requestWhenInUseAuthorization()
+        manager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
+        manager.startUpdatingLocation()
+    }
+
     func locationManager(_ manager: CLLocationManager,
                          didUpdateLocations locations: [CLLocation]) {
         location = locations.last
@@ -411,6 +457,7 @@ struct PeopleMapView: View {
     @StateObject private var location = LocationManager()
     @State private var camera: MapCameraPosition = .automatic
     @State private var selected: Person? = nil
+    @State private var showOffline = false
 
     private var pinned: [Person] {
         store.data.people.filter { $0.latitude != nil && $0.longitude != nil }
@@ -448,6 +495,13 @@ struct PeopleMapView: View {
                 }
                 ToolbarItem(placement: .primaryAction) {
                     Button {
+                        showOffline = true
+                    } label: {
+                        Label("Offline", systemImage: "arrow.down.circle.fill")
+                    }
+                }
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
                         location.request()
                         if let coord = location.location?.coordinate {
                             camera = .region(MKCoordinateRegion(
@@ -464,6 +518,9 @@ struct PeopleMapView: View {
                 NavigationStack {
                     PersonDetailView(personId: person.id)
                 }
+            }
+            .sheet(isPresented: $showOffline) {
+                OfflineMapView()
             }
             .onAppear { location.request() }
         }

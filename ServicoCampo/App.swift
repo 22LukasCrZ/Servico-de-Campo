@@ -105,10 +105,10 @@ enum JWLinks {
     // Guia de Pesquisa na Biblioteca On-line (busca oficial pelo título).
     static var researchGuide: URL { wolSearch("Guia de Pesquisa") }
 
-    static func openJWLibraryDailyText() {
+    static func openJWLibraryDailyText(date: Date = Date()) {
         let f = DateFormatter()
         f.dateFormat = "yyyyMMdd"
-        let stamp = f.string(from: Date())
+        let stamp = f.string(from: date)
         let deep = URL(string: "jwlibrary:///finder?srcid=jwlshare&wtlocale=T&prefer=lang&alias=daily-text&date=\(stamp)")!
         UIApplication.shared.open(deep, options: [:]) { ok in
             if !ok {

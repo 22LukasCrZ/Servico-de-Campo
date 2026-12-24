@@ -5,7 +5,9 @@ import SwiftUI
 final class ServiceTimer: ObservableObject {
     @Published var running = false
     @Published var accumulated: TimeInterval = 0   // segundos já contados (pausado)
+    @Published var now = Date()                    // relógio da tela (1x/seg)
     private var startedAt: Date? = nil
+    private var ticker: Timer? = nil
 
     private let defaults = UserDefaults.standard
 
@@ -14,14 +16,33 @@ final class ServiceTimer: ObservableObject {
         if let start = defaults.object(forKey: "timerStartedAt") as? Date {
             startedAt = start
             running = true
+            startTicker()
         }
     }
 
-    var elapsed: TimeInterval {
+    var elapsed: TimeInterval { elapsed(at: now) }
+
+    func elapsed(at date: Date) -> TimeInterval {
         if running, let start = startedAt {
-            return accumulated + Date().timeIntervalSince(start)
+            return accumulated + date.timeIntervalSince(start)
         }
         return accumulated
+    }
+
+    private func startTicker() {
+        ticker?.invalidate()
+        now = Date()
+        let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
+            self?.now = Date()
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        ticker = timer
+    }
+
+    private func stopTicker() {
+        ticker?.invalidate()
+        ticker = nil
+        now = Date()
     }
 
     var isActive: Bool { running || accumulated > 0 }
@@ -29,13 +50,15 @@ final class ServiceTimer: ObservableObject {
     func start() {
         startedAt = Date()
         running = true
+        startTicker()
         persist()
     }
 
     func pause() {
-        accumulated = elapsed
+        accumulated = elapsed(at: Date())
         startedAt = nil
         running = false
+        stopTicker()
         persist()
     }
 
@@ -43,6 +66,7 @@ final class ServiceTimer: ObservableObject {
         accumulated = 0
         startedAt = nil
         running = false
+        stopTicker()
         persist()
     }
 
@@ -69,17 +93,16 @@ func formatElapsed(_ seconds: TimeInterval) -> String {
 struct HomeView: View {
     @EnvironmentObject var store: Store
     @StateObject private var timer = ServiceTimer()
-    @State private var webSheet: WebSheet? = nil
     @State private var finishing = false
     @State private var finishMinutes = 0
-    @State private var now = Date()
-    private let ticker = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+    @State private var showSearch = false
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
-                    dailyTextCard
+                    DailyTextCard()
+                    searchCard
                     timerCard
                     goalCard
                     todayCard
@@ -88,47 +111,43 @@ struct HomeView: View {
                 .padding()
             }
             .navigationTitle("Serviço de Campo")
-            .sheet(item: $webSheet) { sheet in
-                NavigationStack {
-                    SafariView(url: sheet.url)
-                        .navigationTitle(sheet.title)
-                        .navigationBarTitleDisplayMode(.inline)
+            .sheet(isPresented: $finishing) { finishSheet }
+            .sheet(isPresented: $showSearch) { WolSearchView() }
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        showSearch = true
+                    } label: {
+                        Image(systemName: "magnifyingglass")
+                    }
                 }
             }
-            .sheet(isPresented: $finishing) { finishSheet }
-            .onReceive(ticker) { date in now = date }
         }
     }
 
-    private var dailyTextCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Label("Texto diário", systemImage: "sun.max.fill")
-                .font(.headline)
-            Text(dayFormatter.string(from: Date()).capitalized)
-                .foregroundColor(.secondary)
+    private var searchCard: some View {
+        Button {
+            showSearch = true
+        } label: {
             HStack(spacing: 12) {
-                Button {
-                    webSheet = WebSheet(url: JWLinks.dailyTextWeb(), title: "Texto diário")
-                } label: {
-                    Label("Ler agora", systemImage: "book.fill")
-                        .frame(maxWidth: .infinity)
+                Image(systemName: "magnifyingglass")
+                    .font(.title3)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Pesquisar na Biblioteca On-line")
+                        .font(.headline)
+                    Text("Assunto, texto bíblico ou publicação — direto na wol.jw.org")
+                        .font(.footnote)
+                        .foregroundColor(.secondary)
                 }
-                .buttonStyle(.borderedProminent)
-                Button {
-                    JWLinks.openJWLibraryDailyText()
-                } label: {
-                    Label("JW Library", systemImage: "arrow.up.forward.app.fill")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.bordered)
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .foregroundColor(.secondary)
             }
-            Text("O texto abre na fonte oficial (wol.jw.org) ou no app JW Library.")
-                .font(.footnote)
-                .foregroundColor(.secondary)
+            .padding()
+            .background(Color(.secondarySystemBackground))
+            .cornerRadius(16)
         }
-        .padding()
-        .background(Color(.secondarySystemBackground))
-        .cornerRadius(16)
+        .buttonStyle(.plain)
     }
 
     private var timerCard: some View {
@@ -136,9 +155,11 @@ struct HomeView: View {
             Label("Temporizador de serviço", systemImage: "timer")
                 .font(.headline)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            Text(formatElapsed(timer.elapsed))
-                .font(.system(size: 54, weight: .bold, design: .rounded))
-                .monospacedDigit()
+            TimelineView(.periodic(from: Date(), by: 1)) { context in
+                Text(formatElapsed(timer.elapsed(at: context.date)))
+                    .font(.system(size: 54, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+            }
             HStack(spacing: 12) {
                 if !timer.running {
                     Button {

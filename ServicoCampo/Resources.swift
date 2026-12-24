@@ -3,7 +3,7 @@ import UniformTypeIdentifiers
 
 struct ResourcesView: View {
     @State private var webSheet: WebSheet? = nil
-    @State private var searchText = ""
+    @State private var showSearch = false
 
     var body: some View {
         NavigationStack {
@@ -49,16 +49,12 @@ struct ResourcesView: View {
                     }
                 }
                 Section("Pesquisar na Biblioteca On-line") {
-                    TextField("Assunto, texto bíblico ou publicação", text: $searchText)
                     Button {
-                        let query = searchText.trimmingCharacters(in: .whitespaces)
-                        guard !query.isEmpty else { return }
-                        webSheet = WebSheet(url: JWLinks.wolSearch(query),
-                                            title: "Pesquisa")
+                        showSearch = true
                     } label: {
-                        Label("Pesquisar", systemImage: "magnifyingglass")
+                        Label("Pesquisar na wol.jw.org",
+                              systemImage: "magnifyingglass")
                     }
-                    .disabled(searchText.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
                 Section {
                     Text("Todo o conteúdo espiritual abre nas fontes oficiais: o app JW Library e os sites jw.org e wol.jw.org. Este app não copia nem guarda esse conteúdo — ele só organiza seu relatório, suas revisitas e seus estudos.")
@@ -67,6 +63,16 @@ struct ResourcesView: View {
                 }
             }
             .navigationTitle("Recursos")
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        showSearch = true
+                    } label: {
+                        Image(systemName: "magnifyingglass")
+                    }
+                }
+            }
+            .sheet(isPresented: $showSearch) { WolSearchView() }
             .sheet(item: $webSheet) { sheet in
                 NavigationStack {
                     SafariView(url: sheet.url)
@@ -247,5 +253,104 @@ struct AppearanceView: View {
                     sync.setEnabled(value)
                     if value { sync.syncNow() }
                 })
+    }
+}
+
+
+// MARK: - Pesquisa na Biblioteca On-line (lupa)
+
+struct WolSearchView: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
+    @State private var webSheet: WebSheet? = nil
+    @State private var recents: [String] = []
+    @FocusState private var focused: Bool
+
+    private let recentsKey = "wolRecentSearches"
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    HStack(spacing: 10) {
+                        Image(systemName: "magnifyingglass")
+                            .foregroundColor(.secondary)
+                        TextField("Assunto, texto bíblico ou publicação",
+                                  text: $query)
+                            .focused($focused)
+                            .submitLabel(.search)
+                            .onSubmit { search(query) }
+                        if !query.isEmpty {
+                            Button {
+                                query = ""
+                            } label: {
+                                Image(systemName: "xmark.circle.fill")
+                                    .foregroundColor(.secondary)
+                            }
+                        }
+                    }
+                    Button {
+                        search(query)
+                    } label: {
+                        Label("Pesquisar na Biblioteca On-line",
+                              systemImage: "magnifyingglass")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(query.trimmingCharacters(
+                        in: .whitespaces).isEmpty)
+                }
+                if !recents.isEmpty {
+                    Section("Buscas recentes") {
+                        ForEach(recents, id: \.self) { term in
+                            Button {
+                                search(term)
+                            } label: {
+                                Label(term, systemImage: "clock.arrow.circlepath")
+                                    .foregroundColor(.primary)
+                            }
+                        }
+                        Button("Limpar histórico", role: .destructive) {
+                            recents = []
+                            UserDefaults.standard.removeObject(
+                                forKey: recentsKey)
+                        }
+                    }
+                }
+                Section {
+                    Text("A pesquisa acontece dentro da Biblioteca On-line oficial (wol.jw.org) e os resultados abrem aqui no app.")
+                        .font(.footnote)
+                        .foregroundColor(.secondary)
+                }
+            }
+            .navigationTitle("Pesquisar")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Fechar") { dismiss() }
+                }
+            }
+            .onAppear {
+                recents = UserDefaults.standard.stringArray(
+                    forKey: recentsKey) ?? []
+                focused = true
+            }
+            .sheet(item: $webSheet) { sheet in
+                NavigationStack {
+                    SafariView(url: sheet.url)
+                        .navigationTitle(sheet.title)
+                        .navigationBarTitleDisplayMode(.inline)
+                }
+            }
+        }
+    }
+
+    private func search(_ raw: String) {
+        let term = raw.trimmingCharacters(in: .whitespaces)
+        guard !term.isEmpty else { return }
+        recents.removeAll { existing in existing == term }
+        recents.insert(term, at: 0)
+        recents = Array(recents.prefix(10))
+        UserDefaults.standard.set(recents, forKey: recentsKey)
+        webSheet = WebSheet(url: JWLinks.wolSearch(term), title: term)
     }
 }

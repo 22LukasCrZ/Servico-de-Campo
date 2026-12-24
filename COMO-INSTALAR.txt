@@ -1,3 +1,28 @@
+ATUALIZAÇÃO (texto diário no app, lupa, temporizador e mapa offline)
+=====================================================================
+1. No repo servico-campo: Add file > Upload files, arrasta o conteúdo
+   extraído do ZIP novo por cima do antigo e clica Commit changes.
+2. No Codemagic: Start new build (branch main) e baixa o ServicoCampo.ipa novo.
+3. No Sideloadly: instala POR CIMA, sem apagar o app — relatório,
+   revisitas, estudos e preferências continuam, e renova os 7 dias.
+
+O que mudou:
+- TEXTO DIÁRIO já aparece na tela inicial (buscado na hora na
+  Biblioteca On-line oficial, wol.jw.org, e guardado no aparelho pra
+  ler offline; setinhas pra dia anterior). Botões pra abrir na
+  Biblioteca On-line e no JW Library continuam lá.
+- LUPA de pesquisa na tela inicial e em Recursos: pesquisa dentro da
+  Biblioteca On-line, resultados dentro do app, com buscas recentes.
+- TEMPORIZADOR corrigido: o número agora acompanha a contagem segundo
+  a segundo na tela.
+- MAPA OFFLINE: na ficha da revisita/estudo, "Baixar mapa offline
+  deste endereço" (mostra o tamanho antes). Depois, "Abrir mapa
+  offline" mostra os pedaços de mapa baixados (OpenStreetMap), os
+  pinos e sua posição do GPS mesmo sem internet. Gerencie/apague em
+  Mapa offline > botão de download > Gerenciar mapas baixados.
+  Complemento: baixe a área da cidade também no app Mapas da Apple
+  (Mapas > sua foto > Mapas off-line) pra rota funcionar offline.
+
 SERVIÇO DE CAMPO — APP NATIVO iOS (iPhone e iPad)
 ==================================================
 
