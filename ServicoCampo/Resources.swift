@@ -8,44 +8,24 @@ struct ResourcesView: View {
     var body: some View {
         NavigationStack {
             List {
+                Section("Links oficiais") {
+                    JWLinkButtons(libraryURL: JWLinks.wolLibrary)
+                }
                 Section("Texto diário") {
                     Button {
                         webSheet = WebSheet(url: JWLinks.dailyTextWeb(),
                                             title: "Texto diário")
                     } label: {
-                        Label("Texto diário de hoje (wol.jw.org)",
+                        Label("Texto diário de hoje na Biblioteca On-line",
                               systemImage: "sun.max.fill")
                     }
-                    Button {
-                        JWLinks.openJWLibraryDailyText()
-                    } label: {
-                        Label("Texto diário no JW Library",
-                              systemImage: "arrow.up.forward.app.fill")
-                    }
                 }
-                Section("JW Library e sites oficiais") {
-                    Button {
-                        JWLinks.openJWLibrary()
-                    } label: {
-                        Label("Abrir o app JW Library", systemImage: "books.vertical.fill")
-                    }
-                    Button {
-                        webSheet = WebSheet(url: JWLinks.wolLibrary,
-                                            title: "Biblioteca On-line")
-                    } label: {
-                        Label("Biblioteca On-line (wol.jw.org)",
-                              systemImage: "building.columns.fill")
-                    }
+                Section("Estudo") {
                     Button {
                         webSheet = WebSheet(url: JWLinks.researchGuide,
                                             title: "Guia de Pesquisa")
                     } label: {
                         Label("Guia de Pesquisa", systemImage: "magnifyingglass.circle.fill")
-                    }
-                    Button {
-                        webSheet = WebSheet(url: JWLinks.jwOrg, title: "jw.org")
-                    } label: {
-                        Label("jw.org em português", systemImage: "globe")
                     }
                 }
                 Section("Pesquisar na Biblioteca On-line") {

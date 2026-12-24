@@ -95,7 +95,7 @@ struct PersonDetailView: View {
     @State private var newNote = ""
     @State private var markingDone = false
     @State private var showOfflineMap = false
-    @StateObject private var offlineTiles = OfflineTileStore()
+    @StateObject private var offlineSnapshots = OfflineSnapshotStore()
     @State private var confirmOfflineDownload = false
     @State private var nextInDays = 7
     @State private var addToReport = true
@@ -148,7 +148,7 @@ struct PersonDetailView: View {
                             Button {
                                 confirmOfflineDownload = true
                             } label: {
-                                Label(offlineTiles.area(forPersonName: person.name) == nil
+                                Label(offlineSnapshots.area(forPersonId: person.id) == nil
                                       ? "Baixar mapa offline deste endereço"
                                       : "Mapa offline baixado (baixar de novo)",
                                       systemImage: "arrow.down.circle.fill")
@@ -158,8 +158,8 @@ struct PersonDetailView: View {
                             } label: {
                                 Label("Abrir mapa offline", systemImage: "map.fill")
                             }
-                            if offlineTiles.downloading {
-                                Text(offlineTiles.progressText)
+                            if offlineSnapshots.downloading {
+                                Text(offlineSnapshots.progressText)
                                     .font(.footnote)
                                     .foregroundColor(.secondary)
                             }
@@ -213,23 +213,16 @@ struct PersonDetailView: View {
                     markDoneSheet(person: person)
                 }
                 .sheet(isPresented: $showOfflineMap) {
-                    OfflineMapView()
+                    OfflineMapView(initialPersonId: person.id)
                 }
                 .alert("Baixar mapa offline",
                        isPresented: $confirmOfflineDownload) {
                     Button("Baixar") {
-                        if let lat = person.latitude, let lon = person.longitude {
-                            offlineTiles.download(name: person.name,
-                                                  latitude: lat,
-                                                  longitude: lon)
-                        }
+                        offlineSnapshots.download(person: person)
                     }
                     Button("Cancelar", role: .cancel) {}
                 } message: {
-                    let est = offlineTiles.estimate(
-                        latitude: person.latitude ?? 0,
-                        longitude: person.longitude ?? 0)
-                    Text("Área ao redor de \(person.name): cerca de \(est.tiles) pedaços de mapa, uns \(String(format: "%.1f", est.megabytes)) MB. Depois funciona sem internet, com pinos e sua posição do GPS.")
+                    Text("Gera 3 imagens do mapa da Apple ao redor de \(person.name) (perto, bairro e região), poucos MB no total. Depois funciona sem internet, com pinos e sua posição do GPS. Precisa de internet agora pra gerar.")
                 }
             } else {
                 Text("Pessoa não encontrada.")

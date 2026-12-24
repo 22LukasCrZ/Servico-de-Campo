@@ -25,10 +25,15 @@ final class DailyTextStore: ObservableObject {
     private var cacheURL: URL {
         let docs = FileManager.default.urls(for: .documentDirectory,
                                             in: .userDomainMask)[0]
-        return docs.appendingPathComponent("daily-text-cache.json")
+        return docs.appendingPathComponent("daily-text-cache-v2.json")
     }
 
     init() {
+        // Cache v1 podia guardar conteúdo da reunião; apaga sem ler.
+        let docs = FileManager.default.urls(for: .documentDirectory,
+                                            in: .userDomainMask)[0]
+        try? FileManager.default.removeItem(
+            at: docs.appendingPathComponent("daily-text-cache.json"))
         if let data = try? Data(contentsOf: cacheURL),
            let decoded = try? JSONDecoder().decode([String: DailyTextEntry].self,
                                                    from: data) {
@@ -93,35 +98,106 @@ final class DailyTextStore: ObservableObject {
 }
 
 enum DailyTextParser {
+    // Marcadores da apostila da reunião: se aparecerem, NÃO é (só) o
+    // texto diário — corta antes deles e, se sobrar no resultado,
+    // descarta tudo e cai no fallback da página oficial.
+    private static let meetingMarkers = [
+        "TESOUROS DA PALAVRA", "FAÇA SEU MELHOR", "NOSSA VIDA CRISTÃ",
+        "JOIAS ESPIRITUAIS", "LEITURA DA BÍBLIA DESTA SEMANA",
+        "DE CASA EM CASA", "ORAÇÃO FINAL"
+    ]
+
     static func parse(response: String, dateKey: String) -> DailyTextEntry? {
-        var html = response
-        // Resposta JSON: { "items": [ { "content": "<h2>..." } ] }
+        // Candidatos: cada item do JSON (a resposta pode trazer também
+        // o item da reunião da semana!) ou o HTML puro.
+        var candidates: [String] = []
         if let data = response.data(using: .utf8),
            let object = try? JSONSerialization.jsonObject(with: data),
            let dict = object as? [String: Any],
-           let items = dict["items"] as? [[String: Any]],
-           let content = items.first?["content"] as? String {
-            html = content
+           let items = dict["items"] as? [[String: Any]] {
+            for item in items {
+                if let content = item["content"] as? String {
+                    candidates.append(content)
+                }
+            }
         }
-        let heading = extract(html, pattern: "<h2[^>]*>(.*?)</h2>") ?? ""
-        let scripture = extract(html,
-                                pattern: "class=\"themeScrp\"[^>]*>(.*?)</p>") ?? ""
-        var comment = ""
-        if let bodyRange = html.range(of: "class=\"bodyTxt\"") {
-            let tail = String(html[bodyRange.upperBound...])
-            let paragraphs = extractAll(tail, pattern: "<p[^>]*>(.*?)</p>")
-            comment = paragraphs
-                .map { clean($0) }
-                .filter { !$0.isEmpty }
-                .joined(separator: "\n\n")
+        if candidates.isEmpty { candidates = [response] }
+
+        // Só serve item com texto temático (themeScrp); entre eles,
+        // prefere o cuja data (h2) bate com o dia pedido.
+        let themed = candidates.filter { $0.contains("themeScrp") }
+        let ordered = themed.sorted { a, b in
+            score(a, dateKey: dateKey) > score(b, dateKey: dateKey)
         }
-        let cleanScripture = clean(scripture)
-        guard !cleanScripture.isEmpty, !comment.isEmpty else { return nil }
+        for html in ordered {
+            if let entry = parseItem(html, dateKey: dateKey) {
+                return entry
+            }
+        }
+        return nil
+    }
+
+    private static func score(_ html: String, dateKey: String) -> Int {
+        let heading = clean(extract(html, pattern: "<h2[^>]*>(.*?)</h2>") ?? "")
+            .uppercased()
+        let parts = dateKey.split(separator: "-")
+        guard parts.count == 3, let month = Int(parts[1]),
+              let day = Int(parts[2]) else { return 0 }
+        let months = ["JANEIRO", "FEVEREIRO", "MARÇO", "ABRIL", "MAIO",
+                      "JUNHO", "JULHO", "AGOSTO", "SETEMBRO", "OUTUBRO",
+                      "NOVEMBRO", "DEZEMBRO"]
+        var value = 0
+        if month >= 1, month <= 12, heading.contains(months[month - 1]) {
+            value += 2
+        }
+        if heading.contains("\(day) DE") || heading.contains(" \(day) ") {
+            value += 1
+        }
+        return value
+    }
+
+    private static func parseItem(_ html: String, dateKey: String)
+        -> DailyTextEntry? {
+        guard let themeRange = html.range(of: "themeScrp") else { return nil }
+        let heading = clean(extract(html, pattern: "<h2[^>]*>(.*?)</h2>") ?? "")
+        let scripture = clean(extract(
+            html, pattern: "class=\"themeScrp\"[^>]*>(.*?)</p>") ?? "")
+        guard !scripture.isEmpty, !isMeetingContent(scripture) else {
+            return nil
+        }
+        // Comentário: só o bodyTxt DEPOIS do texto temático, cortado
+        // no primeiro marcador de reunião e limitado a 3 parágrafos.
+        var paragraphs: [String] = []
+        let afterTheme = String(html[themeRange.upperBound...])
+        if let bodyRange = afterTheme.range(of: "class=\"bodyTxt\"") {
+            let tail = String(afterTheme[bodyRange.upperBound...])
+            for raw in extractAll(tail, pattern: "<p[^>]*>(.*?)</p>") {
+                let text = clean(raw)
+                if text.isEmpty { continue }
+                if isMeetingContent(text) { break }
+                paragraphs.append(text)
+                if paragraphs.count >= 3 { break }
+            }
+        }
+        let comment = paragraphs.joined(separator: "\n\n")
+        guard !comment.isEmpty, !isMeetingContent(comment) else { return nil }
         return DailyTextEntry(dateKey: dateKey,
-                              heading: clean(heading),
-                              scripture: cleanScripture,
+                              heading: heading,
+                              scripture: scripture,
                               comment: comment,
                               fetchedAt: Date())
+    }
+
+    private static func isMeetingContent(_ text: String) -> Bool {
+        let upper = text.uppercased()
+        if upper.range(of: "^\\(\\d+\\s*MIN\\)",
+                       options: .regularExpression) != nil {
+            return true
+        }
+        for marker in meetingMarkers where upper.contains(marker) {
+            return true
+        }
+        return false
     }
 
     private static func extract(_ text: String, pattern: String) -> String? {
@@ -201,7 +277,6 @@ struct DailyTextCard: View {
     @StateObject private var store = DailyTextStore()
     @State private var dayOffset = 0
     @State private var expanded = false
-    @State private var webSheet: WebSheet? = nil
 
     private var date: Date {
         Calendar.current.date(byAdding: .day, value: dayOffset, to: Date())
@@ -264,23 +339,8 @@ struct DailyTextCard: View {
                     .font(.footnote)
             }
 
-            HStack(spacing: 12) {
-                Button {
-                    webSheet = WebSheet(url: JWLinks.dailyTextWeb(date: date),
-                                        title: "Texto diário")
-                } label: {
-                    Label("Biblioteca On-line", systemImage: "book.fill")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.bordered)
-                Button {
-                    JWLinks.openJWLibraryDailyText(date: date)
-                } label: {
-                    Label("JW Library", systemImage: "arrow.up.forward.app.fill")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.bordered)
-            }
+            JWLinkButtons(libraryURL: JWLinks.dailyTextWeb(date: date),
+                          libraryTitle: "Texto diário")
             Text("Fonte: Biblioteca On-line das Testemunhas de Jeová (wol.jw.org), buscado na hora e guardado só neste aparelho pra leitura offline.")
                 .font(.footnote)
                 .foregroundColor(.secondary)
@@ -290,13 +350,6 @@ struct DailyTextCard: View {
         .cornerRadius(16)
         .onAppear { store.load(date: date) }
         .onChange(of: dayOffset) { _, _ in store.load(date: date) }
-        .sheet(item: $webSheet) { sheet in
-            NavigationStack {
-                SafariView(url: sheet.url)
-                    .navigationTitle(sheet.title)
-                    .navigationBarTitleDisplayMode(.inline)
-            }
-        }
     }
 
     private func preview(_ comment: String) -> String {

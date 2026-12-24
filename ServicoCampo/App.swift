@@ -105,23 +105,73 @@ enum JWLinks {
     // Guia de Pesquisa na Biblioteca On-line (busca oficial pelo título).
     static var researchGuide: URL { wolSearch("Guia de Pesquisa") }
 
-    static func openJWLibraryDailyText(date: Date = Date()) {
-        let f = DateFormatter()
-        f.dateFormat = "yyyyMMdd"
-        let stamp = f.string(from: date)
-        let deep = URL(string: "jwlibrary:///finder?srcid=jwlshare&wtlocale=T&prefer=lang&alias=daily-text&date=\(stamp)")!
-        UIApplication.shared.open(deep, options: [:]) { ok in
-            if !ok {
-                let web = URL(string: "https://www.jw.org/finder?srcid=jwlshare&wtlocale=T&prefer=lang&alias=daily-text&date=\(stamp)")!
-                UIApplication.shared.open(web)
-            }
+    static let jwLibraryAppStore = URL(string: "https://apps.apple.com/br/app/jw-library/id672417831")!
+
+    // Abre SOMENTE o app JW Library (jwlibrary://), sem link finder
+    // que redirecionava pro site. completion(false) = não instalado.
+    static func openJWLibraryApp(completion: @escaping (Bool) -> Void) {
+        let app = URL(string: "jwlibrary://")!
+        guard UIApplication.shared.canOpenURL(app) else {
+            completion(false)
+            return
+        }
+        UIApplication.shared.open(app, options: [:]) { ok in
+            DispatchQueue.main.async { completion(ok) }
         }
     }
+}
 
-    static func openJWLibrary() {
-        let app = URL(string: "jwlibrary://")!
-        UIApplication.shared.open(app, options: [:]) { ok in
-            if !ok { UIApplication.shared.open(jwOrg) }
+
+// Três links separados, como Lucas pediu: site, biblioteca e app.
+struct JWLinkButtons: View {
+    var libraryURL: URL
+    var libraryTitle: String = "Biblioteca On-line"
+    @State private var webSheet: WebSheet? = nil
+    @State private var showNotInstalled = false
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Button {
+                webSheet = WebSheet(url: JWLinks.jwOrg, title: "Site jw.org")
+            } label: {
+                Label("Site jw.org", systemImage: "globe")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.bordered)
+            Button {
+                webSheet = WebSheet(url: libraryURL, title: libraryTitle)
+            } label: {
+                Label("Biblioteca On-line", systemImage: "building.columns.fill")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.bordered)
+            Button {
+                JWLinks.openJWLibraryApp { ok in
+                    if !ok { showNotInstalled = true }
+                }
+            } label: {
+                Label("App JW Library", systemImage: "books.vertical.fill")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.bordered)
+        }
+        .sheet(item: $webSheet) { sheet in
+            NavigationStack {
+                SafariView(url: sheet.url)
+                    .navigationTitle(sheet.title)
+                    .navigationBarTitleDisplayMode(.inline)
+            }
+        }
+        .alert("JW Library não encontrado", isPresented: $showNotInstalled) {
+            Button("Baixar na App Store") {
+                UIApplication.shared.open(JWLinks.jwLibraryAppStore)
+            }
+            Button("Abrir o site jw.org") {
+                webSheet = WebSheet(url: JWLinks.jwOrg, title: "Site jw.org")
+            }
+            Button("Cancelar", role: .cancel) {}
+        } message: {
+            Text("O app JW Library não parece estar instalado neste aparelho.")
         }
     }
 }
