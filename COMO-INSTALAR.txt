@@ -1,3 +1,37 @@
+ATUALIZAÇÃO (mapa offline do Maranhão inteiro + detalhe por cidade)
+====================================================================
+1. No repo servico-campo: Add file > Upload files, arrasta o conteúdo
+   extraído do ZIP novo por cima do antigo e clica Commit changes.
+2. No Codemagic: Start new build (branch main) e baixa o
+   ServicoCampo.ipa novo.
+3. No Sideloadly: instala POR CIMA, sem apagar o app — dados e mapas
+   já baixados continuam, e renova os 7 dias.
+
+O que mudou:
+- MAPA OFFLINE DO MARANHÃO INTEIRO (novo): no mapa offline, botão de
+  download (canto superior) > "Baixar Maranhão inteiro". Baixa o
+  estado todo em 2 níveis (visão do estado + regiões com cidades e
+  rodovias legíveis): são 88 imagens do mapa da Apple costuradas,
+  estimativa de ~40 MB e poucos minutos no Wi-Fi (o app mostra a
+  estimativa antes de baixar). Tem progresso, Cancelar e Retomar de
+  onde parou, e dá pra apagar depois. Offline: zoom, arrastar, pinos
+  das revisitas/estudos e sua posição do GPS.
+- DETALHE DE RUAS POR CIDADE: na mesma tela, escolha o raio
+  (2/5/10/25 km) e toque em Baixar numa das 72 cidades listadas, ou
+  busque qualquer cidade/lugar pelo nome. Níveis: visão geral, bairro
+  e ruas. Estimativas: raio de 10 km ~44 imagens/~20 MB; 25 km
+  ~124 imagens/~56 MB. A área de uma revisita agora baixa detalhe
+  num raio de 5 km ao redor do endereço.
+- LIMITAÇÃO HONESTA (também escrita na tela): detalhe de rua do
+  estado inteiro não cabe — seriam dezenas de milhares de imagens e
+  vários GB, e nenhum serviço gratuito permite baixar isso (o
+  OpenStreetMap já bloqueou esse tipo de download). O máximo viável
+  é o que foi feito: estado inteiro navegável offline + detalhe de
+  ruas por cidade/área. Pra rota offline, continue baixando também a
+  área no app Mapas da Apple (Mapas > sua foto > Mapas off-line).
+- Os mapas offline antigos continuam abrindo ("Áreas antigas") e os
+  pinos continuam sem roubar a pinça de zoom.
+
 CORREÇÕES (pino do mapa offline, "+" na Programação e ano sem ponto)
 ====================================================================
 1. No repo servico-campo: Add file > Upload files, arrasta o conteúdo

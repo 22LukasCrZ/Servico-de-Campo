@@ -148,7 +148,7 @@ struct PersonDetailView: View {
                             Button {
                                 confirmOfflineDownload = true
                             } label: {
-                                Label(offlineSnapshots.area(forPersonId: person.id) == nil
+                                Label(!offlineSnapshots.hasPersonMap(person.id)
                                       ? "Baixar mapa offline deste endereço"
                                       : "Mapa offline baixado (baixar de novo)",
                                       systemImage: "arrow.down.circle.fill")
@@ -159,9 +159,18 @@ struct PersonDetailView: View {
                                 Label("Abrir mapa offline", systemImage: "map.fill")
                             }
                             if offlineSnapshots.downloading {
-                                Text(offlineSnapshots.progressText)
+                                ProgressView(
+                                    value: offlineSnapshots.progressFraction)
+                                HStack {
+                                    Text(offlineSnapshots.progressText)
+                                        .font(.footnote)
+                                        .foregroundColor(.secondary)
+                                    Spacer()
+                                    Button("Cancelar") {
+                                        offlineSnapshots.cancelDownload()
+                                    }
                                     .font(.footnote)
-                                    .foregroundColor(.secondary)
+                                }
                             }
                         }
                         if !person.phone.isEmpty {
@@ -222,7 +231,7 @@ struct PersonDetailView: View {
                     }
                     Button("Cancelar", role: .cancel) {}
                 } message: {
-                    Text("Gera 3 imagens do mapa da Apple ao redor de \(person.name) (perto, bairro e região), poucos MB no total. Depois funciona sem internet, com pinos e sua posição do GPS. Precisa de internet agora pra gerar.")
+                    Text("Baixa o detalhe de ruas num raio de 5 km ao redor de \(person.name) (visão geral, bairro e ruas). Depois funciona sem internet, com pinos e sua posição do GPS. Precisa de internet agora; dá pra cancelar e retomar. Pra baixar o Maranhão inteiro ou outra cidade, abra o mapa offline e toque no botão de download.")
                 }
             } else {
                 Text("Pessoa não encontrada.")
