@@ -1,0 +1,251 @@
+import SwiftUI
+import UniformTypeIdentifiers
+
+struct ResourcesView: View {
+    @State private var webSheet: WebSheet? = nil
+    @State private var searchText = ""
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section("Texto diário") {
+                    Button {
+                        webSheet = WebSheet(url: JWLinks.dailyTextWeb(),
+                                            title: "Texto diário")
+                    } label: {
+                        Label("Texto diário de hoje (wol.jw.org)",
+                              systemImage: "sun.max.fill")
+                    }
+                    Button {
+                        JWLinks.openJWLibraryDailyText()
+                    } label: {
+                        Label("Texto diário no JW Library",
+                              systemImage: "arrow.up.forward.app.fill")
+                    }
+                }
+                Section("JW Library e sites oficiais") {
+                    Button {
+                        JWLinks.openJWLibrary()
+                    } label: {
+                        Label("Abrir o app JW Library", systemImage: "books.vertical.fill")
+                    }
+                    Button {
+                        webSheet = WebSheet(url: JWLinks.wolLibrary,
+                                            title: "Biblioteca On-line")
+                    } label: {
+                        Label("Biblioteca On-line (wol.jw.org)",
+                              systemImage: "building.columns.fill")
+                    }
+                    Button {
+                        webSheet = WebSheet(url: JWLinks.researchGuide,
+                                            title: "Guia de Pesquisa")
+                    } label: {
+                        Label("Guia de Pesquisa", systemImage: "magnifyingglass.circle.fill")
+                    }
+                    Button {
+                        webSheet = WebSheet(url: JWLinks.jwOrg, title: "jw.org")
+                    } label: {
+                        Label("jw.org em português", systemImage: "globe")
+                    }
+                }
+                Section("Pesquisar na Biblioteca On-line") {
+                    TextField("Assunto, texto bíblico ou publicação", text: $searchText)
+                    Button {
+                        let query = searchText.trimmingCharacters(in: .whitespaces)
+                        guard !query.isEmpty else { return }
+                        webSheet = WebSheet(url: JWLinks.wolSearch(query),
+                                            title: "Pesquisa")
+                    } label: {
+                        Label("Pesquisar", systemImage: "magnifyingglass")
+                    }
+                    .disabled(searchText.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+                Section {
+                    Text("Todo o conteúdo espiritual abre nas fontes oficiais: o app JW Library e os sites jw.org e wol.jw.org. Este app não copia nem guarda esse conteúdo — ele só organiza seu relatório, suas revisitas e seus estudos.")
+                        .font(.footnote)
+                        .foregroundColor(.secondary)
+                }
+            }
+            .navigationTitle("Recursos")
+            .sheet(item: $webSheet) { sheet in
+                NavigationStack {
+                    SafariView(url: sheet.url)
+                        .navigationTitle(sheet.title)
+                        .navigationBarTitleDisplayMode(.inline)
+                }
+            }
+        }
+    }
+}
+
+struct AppearanceView: View {
+    @EnvironmentObject var store: Store
+    @EnvironmentObject var sync: SyncEngine
+    @State private var pickingFolder = false
+    @State private var importingBackup = false
+    @State private var syncMessage = ""
+
+    private var prefs: Prefs { store.data.prefs }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Meta de horas") {
+                    Picker("Categoria", selection: categoryBinding) {
+                        ForEach(Category.allCases, id: \.self) { category in
+                            Text(category.rawValue).tag(category)
+                        }
+                    }
+                    if prefs.category == .personalizada || prefs.category == .publicador {
+                        Stepper("Meta pessoal: \(formatHours(prefs.customGoalHours)) por mês",
+                                value: customGoalBinding, in: 0...200, step: 1)
+                    } else {
+                        LabeledContent("Meta mensal",
+                                       value: formatHours(prefs.category.monthlyGoalHours))
+                    }
+                    Text(prefs.category.goalNote)
+                        .font(.footnote)
+                        .foregroundColor(.secondary)
+                }
+                Section("Tema") {
+                    Picker("Tema", selection: themeBinding) {
+                        Text("Automático").tag("automatico")
+                        Text("Claro").tag("claro")
+                        Text("Escuro").tag("escuro")
+                    }
+                    .pickerStyle(.segmented)
+                }
+                Section("Fonte") {
+                    Picker("Fonte do app", selection: fontBinding) {
+                        ForEach(Fonts.options, id: \.name) { option in
+                            Text(option.label)
+                                .font(Fonts.font(named: option.name, size: 17))
+                                .tag(option.name)
+                        }
+                    }
+                    HStack {
+                        Text("A").font(.footnote)
+                        Slider(value: fontScaleBinding, in: 0.85...1.35, step: 0.05)
+                        Text("A").font(.title3)
+                    }
+                    Text("Prévia: Serviço de campo, revisitas e estudos.")
+                        .font(Fonts.font(named: prefs.fontName,
+                                         size: 17 * prefs.fontScale))
+                }
+                Section("Sincronização entre aparelhos") {
+                    Text(sync.status)
+                        .font(.footnote)
+                        .foregroundColor(.secondary)
+                    if let folder = sync.folderName {
+                        LabeledContent("Pasta", value: folder)
+                    }
+                    Button {
+                        pickingFolder = true
+                    } label: {
+                        Label(sync.folderName == nil
+                              ? "Escolher pasta no iCloud Drive"
+                              : "Trocar pasta",
+                              systemImage: "folder.fill")
+                    }
+                    if sync.folderName != nil {
+                        Toggle("Sincronização automática", isOn: syncEnabledBinding)
+                        Button {
+                            sync.syncNow()
+                        } label: {
+                            Label("Sincronizar agora", systemImage: "arrow.triangle.2.circlepath")
+                        }
+                        Button("Esquecer pasta", role: .destructive) {
+                            sync.forgetFolder()
+                        }
+                    }
+                    Text("Como funciona: crie uma pasta no iCloud Drive (ex.: “Serviço de Campo”) e escolha a mesma pasta neste app no iPhone e no iPad. Relatório, revisitas, estudos e preferências ficam iguais nos dois. Atenção: nomes, endereços e anotações das pessoas ficam guardados nessa pasta do seu iCloud — só você tem acesso a ela. Sem conta nova e sem servidor nosso.")
+                        .font(.footnote)
+                        .foregroundColor(.secondary)
+                }
+                Section("Backup") {
+                    if let url = sync.exportURL(store: store) {
+                        ShareLink(item: url) {
+                            Label("Exportar backup", systemImage: "square.and.arrow.up")
+                        }
+                    }
+                    Button {
+                        importingBackup = true
+                    } label: {
+                        Label("Importar backup", systemImage: "square.and.arrow.down")
+                    }
+                    if !syncMessage.isEmpty {
+                        Text(syncMessage)
+                            .font(.footnote)
+                            .foregroundColor(.secondary)
+                    }
+                }
+                Section {
+                    Text("Privacidade: sem contas, sem servidor, sem analytics. Seus dados ficam neste aparelho e, se você ativar, na sua pasta do iCloud Drive.")
+                        .font(.footnote)
+                        .foregroundColor(.secondary)
+                }
+            }
+            .navigationTitle("Aparência e ajustes")
+            .fileImporter(isPresented: $pickingFolder,
+                          allowedContentTypes: [.folder]) { result in
+                if case .success(let url) = result {
+                    sync.chooseFolder(url)
+                }
+            }
+            .fileImporter(isPresented: $importingBackup,
+                          allowedContentTypes: [.json]) { result in
+                if case .success(let url) = result {
+                    syncMessage = sync.importBackup(from: url, store: store)
+                }
+            }
+        }
+    }
+
+    private var categoryBinding: Binding<Category> {
+        Binding(get: { prefs.category },
+                set: { value in
+                    var p = prefs
+                    p.category = value
+                    store.setPrefs(p)
+                })
+    }
+    private var customGoalBinding: Binding<Double> {
+        Binding(get: { prefs.customGoalHours },
+                set: { value in
+                    var p = prefs
+                    p.customGoalHours = value
+                    store.setPrefs(p)
+                })
+    }
+    private var themeBinding: Binding<String> {
+        Binding(get: { prefs.theme },
+                set: { value in
+                    var p = prefs
+                    p.theme = value
+                    store.setPrefs(p)
+                })
+    }
+    private var fontBinding: Binding<String> {
+        Binding(get: { prefs.fontName },
+                set: { value in
+                    var p = prefs
+                    p.fontName = value
+                    store.setPrefs(p)
+                })
+    }
+    private var fontScaleBinding: Binding<Double> {
+        Binding(get: { prefs.fontScale },
+                set: { value in
+                    var p = prefs
+                    p.fontScale = value
+                    store.setPrefs(p)
+                })
+    }
+    private var syncEnabledBinding: Binding<Bool> {
+        Binding(get: { sync.isEnabled },
+                set: { value in
+                    sync.setEnabled(value)
+                    if value { sync.syncNow() }
+                })
+    }
+}

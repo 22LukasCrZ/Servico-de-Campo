@@ -1,0 +1,84 @@
+SERVIÇO DE CAMPO — APP NATIVO iOS (iPhone e iPad)
+==================================================
+
+O que ele faz
+-------------
+- Relatório de serviço de campo por dia: horas/minutos, publicações
+  colocadas, vídeos mostrados, revisitas, estudos bíblicos e anotações.
+  Resumo do mês com copiar/compartilhar e total do ano de serviço
+  (setembro a agosto).
+- Temporizador: iniciar, pausar, continuar e encerrar lançando o tempo
+  direto no relatório do dia (sobrevive a fechar o app).
+- Calendário mensal com as horas de cada dia; toque num dia pra ver e
+  editar os lançamentos.
+- Revisitas e estudos: cadastro com endereço, telefone, anotações,
+  histórico datado, próxima visita com lembrete, pinos no mapa
+  (buscar endereço ou tocar no mapa), rota no app Mapas.
+- Meta de horas por categoria: publicador (sem requisito de horas,
+  meta pessoal opcional), pioneiro auxiliar 30h, pioneiro regular
+  50h/mês (600h no ano de serviço), pioneiro especial, missionário e
+  superintendente viajante 100h/mês — ou meta personalizada. Mostra
+  progresso, quanto falta e a média necessária por dia.
+- Texto diário de hoje abrindo na fonte oficial (wol.jw.org) ou no
+  app JW Library.
+- Recursos: JW Library, Biblioteca On-line, Guia de Pesquisa, jw.org
+  e pesquisa na Biblioteca On-line — tudo nas fontes oficiais.
+- Tema claro/escuro/automático e 8 fontes com ajuste de tamanho.
+- Sincronização entre iPhone e iPad por uma pasta no seu iCloud Drive.
+
+Instalação (mesmo caminho do cronômetro e do treino)
+----------------------------------------------------
+1. No GitHub, crie um repositório novo (sugestão de nome:
+   servico-campo), pode ser público.
+2. Extraia este ZIP e envie o CONTEÚDO dele (pasta ServicoCampo,
+   project.yml, codemagic.yaml) com Add file > Upload files e
+   Commit changes. São poucos arquivos, cabe num envio só.
+3. No Codemagic, adicione o repositório servico-campo e rode o
+   workflow "Compilar Serviço de Campo iOS (sem assinatura)"
+   na branch main.
+4. Baixe o artefato ServicoCampo.ipa.
+5. No Windows, instale com o Sideloadly nos aparelhos, assinando com
+   seu Apple ID gratuito (o mesmo dos outros apps).
+6. No iPhone/iPad: Ajustes > Geral > VPN e Gerenciamento de
+   Dispositivo > confie no seu Apple ID, se pedir.
+
+ATENÇÃO — limite de 3 apps: com Apple ID gratuito são no máximo 3
+apps instalados assim por aparelho. Cronômetro + Treino + Serviço de
+Campo = 3, ou seja, este ocupa a última vaga. Renovação a cada 7
+dias: plugar no PC e reinstalar por cima pelo Sideloadly, sem apagar
+o app (assim os dados continuam).
+
+Permissões
+----------
+- Localização: pedida quando você usa o mapa (mostrar onde você está
+  e traçar rotas). Pode negar; os pinos continuam funcionando.
+- Notificações: pedida ao salvar uma pessoa com próxima visita
+  agendada (lembrete às 9h do dia). Pode negar; o app funciona igual.
+
+Sincronização iPhone <-> iPad
+-----------------------------
+1. Confira a mesma conta Apple e o iCloud Drive ligado nos dois
+   aparelhos (Ajustes > seu nome > iCloud > iCloud Drive).
+2. No app Arquivos, dentro do iCloud Drive, crie a pasta
+   "Serviço de Campo".
+3. No app: Aparência > Sincronização > Escolher pasta no iCloud
+   Drive > selecione a pasta criada. Repita no outro aparelho
+   escolhendo a MESMA pasta.
+4. Pronto: sincroniza ao abrir o app, ao voltar pra ele e poucos
+   segundos depois de cada mudança. A primeira vez mescla os dois
+   lados sem apagar nada.
+Privacidade: nomes, endereços e anotações das revisitas/estudos ficam
+só nos seus aparelhos e nessa pasta do seu iCloud. Sem contas, sem
+servidor, sem analytics. Em Aparência também dá pra exportar e
+importar backup manual.
+
+Observações honestas
+--------------------
+- O texto diário e os recursos abrem nas páginas oficiais
+  (wol.jw.org / jw.org) ou no app JW Library; o conteúdo não é
+  copiado pra dentro deste app.
+- O botão JW Library usa o link oficial de compartilhamento do
+  texto diário; se o JW Library não estiver instalado, abre o site.
+- As metas seguem os requisitos atuais (auxiliar 30h, regular
+  50h/mês, tempo integral especial 100h/mês). Se algo mudar, use a
+  meta personalizada em Aparência.
