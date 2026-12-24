@@ -132,7 +132,7 @@ struct ReportView: View {
             selectedDay = date
         } label: {
             VStack(spacing: 2) {
-                Text("\(day)")
+                Text(String(day))
                     .font(.subheadline.weight(isToday ? .bold : .regular))
                 Text(minutes > 0 ? formatMinutes(minutes) : "·")
                     .font(.caption2)
@@ -304,7 +304,7 @@ struct ReportView: View {
         let minutes = entries.reduce(0) { $0 + $1.minutes }
         let studies = entries.reduce(0) { $0 + $1.studies }
         return VStack(alignment: .leading, spacing: 8) {
-            Label("Ano de serviço \(year) (set–ago)", systemImage: "calendar.badge.clock")
+            Label("Ano de serviço \(formatYear(year)) (set–ago)", systemImage: "calendar.badge.clock")
                 .font(.headline)
             summaryRow("Horas no ano de serviço", formatMinutes(minutes))
             summaryRow("Estudos bíblicos", "\(studies)")

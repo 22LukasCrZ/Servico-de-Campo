@@ -1,3 +1,24 @@
+CORREÇÕES (pino do mapa offline, "+" na Programação e ano sem ponto)
+====================================================================
+1. No repo servico-campo: Add file > Upload files, arrasta o conteúdo
+   extraído do ZIP novo por cima do antigo e clica Commit changes.
+2. No Codemagic: Start new build (branch main) e baixa o
+   ServicoCampo.ipa novo.
+3. No Sideloadly: instala POR CIMA, sem apagar o app — dados
+   continuam e renova os 7 dias.
+
+O que foi corrigido:
+- PINO DO MAPA OFFLINE: o pino não rouba mais o toque. Pinça pra
+  aproximar e arrastar funcionam mesmo começando em cima do pino;
+  ele só abre a ficha num toque curto e parado bem em cima dele.
+  Pino, nome e ponto do GPS continuam com tamanho fixo na tela.
+- PROGRAMAÇÃO: agora tem um "+" no topo da tela, igual ao das
+  Horas trabalhadas, pra adicionar uma programação escolhendo o
+  dia no formulário (padrão: hoje). Os "+" de cada dia continuam.
+- ANO SEM PONTO: 2026 e 2027 aparecem sem separador de milhar
+  (nada de 2.026/2.027) no calendário, na programação, no
+  relatório e no ano de serviço.
+
 ATUALIZAÇÃO (pino do mapa offline, JW Library e Programação)
 =============================================================
 1. No repo servico-campo: Add file > Upload files, arrasta o conteúdo

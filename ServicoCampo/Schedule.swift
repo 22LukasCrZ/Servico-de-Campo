@@ -73,6 +73,24 @@ struct ScheduleView: View {
                     .multilineTextAlignment(.center)
             }
         }
+        // "+" no topo, igual ao das Horas trabalhadas: adiciona uma
+        // programação nova (o formulário deixa escolher o dia; padrão
+        // é hoje, ou a segunda da semana exibida se ela não é a atual).
+        // Os "+" de cada dia continuam valendo também.
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    var plan = PlanEntry()
+                    plan.date = days.contains(where: {
+                        Calendar.current.isDateInToday($0)
+                    }) ? Date() : weekStart
+                    editing = plan
+                } label: {
+                    Image(systemName: "plus")
+                }
+                .accessibilityLabel("Adicionar programação")
+            }
+        }
         .sheet(item: $editing) { plan in
             PlanEditView(plan: plan) { saved in
                 store.upsertPlan(saved)
@@ -168,6 +186,16 @@ struct ScheduleView: View {
         let f = DateFormatter()
         f.locale = Locale(identifier: "pt_BR")
         f.dateFormat = "d MMM"
+        let cal = Calendar.current
+        let startYear = cal.component(.year, from: weekStart)
+        let endYear = cal.component(.year, from: end)
+        // Ano sempre sem ponto: 2026/2027, nunca 2.026/2.027.
+        if startYear != endYear {
+            return "\(f.string(from: weekStart)) de \(formatYear(startYear)) – \(f.string(from: end)) de \(formatYear(endYear))"
+        }
+        if startYear != cal.component(.year, from: Date()) {
+            return "\(f.string(from: weekStart)) – \(f.string(from: end)) de \(formatYear(startYear))"
+        }
         return "\(f.string(from: weekStart)) – \(f.string(from: end))"
     }
 

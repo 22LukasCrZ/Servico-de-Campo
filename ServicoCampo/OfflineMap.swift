@@ -233,6 +233,9 @@ struct OfflineMapView: View {
     @State private var selectedPerson: Person? = nil
     @State private var confirmDownload: Person? = nil
     @State private var showManage = false
+    // Controle do toque no pino: pinça/arrastar sempre têm prioridade.
+    @State private var dragStartedAt: Date? = nil
+    @State private var lastPinchAt: Date? = nil
 
     private var pinned: [Person] {
         store.data.people.filter { person in
@@ -356,6 +359,18 @@ struct OfflineMapView: View {
         .onChange(of: levelIndex) { _, _ in resetTransform() }
     }
 
+    // Posição na TELA de um ponto da imagem (fração 0-1), levando em
+    // conta o zoom e o arrastar atuais. Os pinos são desenhados fora
+    // do contêiner escalado, então têm tamanho fixo de verdade.
+    private func screenPoint(fraction: CGPoint, geo: CGSize,
+                             side: CGFloat) -> CGPoint {
+        CGPoint(
+            x: geo.width / 2 + (fraction.x * side - side / 2) * scale
+                + offset.width,
+            y: geo.height / 2 + (fraction.y * side - side / 2) * scale
+                + offset.height)
+    }
+
     private func mapImage(level: SnapshotLevel) -> some View {
         GeometryReader { geo in
             let side = min(geo.size.width, geo.size.height)
@@ -363,81 +378,64 @@ struct OfflineMapView: View {
                 Color(.systemGray5)
                 if let image = UIImage(
                     contentsOfFile: snapshots.imageURL(for: level).path) {
-                    ZStack {
-                        Image(uiImage: image)
-                            .resizable()
-                            .frame(width: side, height: side)
-                        // Pinos das revisitas/estudos dentro da área
-                        ForEach(pinned) { person in
-                            if let fraction = snapshotFraction(
-                                latitude: person.latitude ?? 0,
-                                longitude: person.longitude ?? 0,
-                                level: level) {
-                                Button {
-                                    selectedPerson = person
-                                } label: {
-                                    VStack(spacing: 1) {
-                                        Image(systemName: person.kind == .estudo
-                                              ? "book.circle.fill"
-                                              : "mappin.circle.fill")
-                                            .font(.system(size: 30))
-                                            .foregroundColor(
-                                                person.kind == .estudo
-                                                ? .purple : .teal)
-                                            .background(Circle().fill(.white))
-                                        Text(person.name)
-                                            .font(.caption2.bold())
-                                            .lineLimit(1)
-                                            .padding(.horizontal, 4)
-                                            .padding(.vertical, 1)
-                                            .background(.thinMaterial)
-                                            .cornerRadius(4)
-                                    }
-                                    // Tamanho FIXO na tela: contra-escala
-                                    // o zoom da imagem, senão o pino e o
-                                    // rótulo ficam gigantes (print do Lucas).
-                                    .scaleEffect(1 / max(scale, 0.01))
-                                }
-                                .position(x: fraction.x * side,
-                                          y: fraction.y * side)
+                    // Só a imagem escala/arrasta. NENHUM botão aqui dentro:
+                    // antes o botão do pino usava .position, que estica a
+                    // view pra área inteira do mapa — qualquer toque, até
+                    // a pinça pra aproximar, caía no pino e selecionava
+                    // sem o Lucas querer.
+                    Image(uiImage: image)
+                        .resizable()
+                        .frame(width: side, height: side)
+                        .scaleEffect(scale)
+                        .offset(offset)
+                    // Pinos apenas VISUAIS (sem área de toque), tamanho
+                    // fixo na tela, rótulo incluído.
+                    ForEach(pinned) { person in
+                        if let fraction = snapshotFraction(
+                            latitude: person.latitude ?? 0,
+                            longitude: person.longitude ?? 0,
+                            level: level) {
+                            VStack(spacing: 1) {
+                                Image(systemName: person.kind == .estudo
+                                      ? "book.circle.fill"
+                                      : "mappin.circle.fill")
+                                    .font(.system(size: 30))
+                                    .foregroundColor(
+                                        person.kind == .estudo
+                                        ? .purple : .teal)
+                                    .background(Circle().fill(.white))
+                                Text(person.name)
+                                    .font(.caption2.bold())
+                                    .lineLimit(1)
+                                    .padding(.horizontal, 4)
+                                    .padding(.vertical, 1)
+                                    .background(.thinMaterial)
+                                    .cornerRadius(4)
                             }
-                        }
-                        // Sua posição (GPS funciona offline)
-                        if let coord = location.location?.coordinate,
-                           let fraction = snapshotFraction(
-                               latitude: coord.latitude,
-                               longitude: coord.longitude, level: level) {
-                            Circle()
-                                .fill(Color.blue)
-                                .overlay(Circle().stroke(.white, lineWidth: 3))
-                                .frame(width: 18, height: 18)
-                                // Posição GPS também com tamanho fixo.
-                                .scaleEffect(1 / max(scale, 0.01))
-                                .position(x: fraction.x * side,
-                                          y: fraction.y * side)
+                            .frame(width: 90, height: 52)
+                            .position(screenPoint(fraction: fraction,
+                                                  geo: geo.size,
+                                                  side: side))
+                            // Ícone centrado no ponto exato; o nome
+                            // fica logo abaixo dele.
+                            .offset(y: 11)
+                            .allowsHitTesting(false)
                         }
                     }
-                    .frame(width: side, height: side)
-                    .scaleEffect(scale)
-                    .offset(offset)
-                    .gesture(
-                        MagnificationGesture()
-                            .onChanged { value in
-                                scale = min(4, max(1, lastScale * value))
-                            }
-                            .onEnded { _ in lastScale = scale }
-                    )
-                    .simultaneousGesture(
-                        DragGesture()
-                            .onChanged { value in
-                                offset = CGSize(
-                                    width: lastOffset.width
-                                        + value.translation.width,
-                                    height: lastOffset.height
-                                        + value.translation.height)
-                            }
-                            .onEnded { _ in lastOffset = offset }
-                    )
+                    // Sua posição (GPS funciona offline), também só visual.
+                    if let coord = location.location?.coordinate,
+                       let fraction = snapshotFraction(
+                           latitude: coord.latitude,
+                           longitude: coord.longitude, level: level) {
+                        Circle()
+                            .fill(Color.blue)
+                            .overlay(Circle().stroke(.white, lineWidth: 3))
+                            .frame(width: 18, height: 18)
+                            .position(screenPoint(fraction: fraction,
+                                                  geo: geo.size,
+                                                  side: side))
+                            .allowsHitTesting(false)
+                    }
                 } else {
                     Text("Imagem do mapa não encontrada. Baixe de novo pelo botão de download.")
                         .multilineTextAlignment(.center)
@@ -459,9 +457,90 @@ struct OfflineMapView: View {
                         }
                     }
                     .padding()
+                    .allowsHitTesting(false)
                 }
             }
             .clipped()
+            .contentShape(Rectangle())
+            // Pinça e arrastar têm PRIORIDADE: o pino só é selecionado
+            // num toque curto e parado (sem movimento, sem zoom),
+            // detectado manualmente no fim do gesto. Pinça começando
+            // em cima do pino dá zoom, não seleciona.
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { value in
+                        if dragStartedAt == nil {
+                            dragStartedAt = Date()
+                        }
+                        let limit = side * max(scale - 1, 0) / 2 + 60
+                        offset = CGSize(
+                            width: min(limit, max(-limit,
+                                lastOffset.width
+                                    + value.translation.width)),
+                            height: min(limit, max(-limit,
+                                lastOffset.height
+                                    + value.translation.height)))
+                    }
+                    .onEnded { value in
+                        let moved = hypot(value.translation.width,
+                                          value.translation.height)
+                        let duration = dragStartedAt.map {
+                            Date().timeIntervalSince($0)
+                        } ?? 1
+                        let pinchedRecently = lastPinchAt.map {
+                            Date().timeIntervalSince($0) < 0.4
+                        } ?? false
+                        dragStartedAt = nil
+                        if moved < 10 && duration < 0.4
+                            && !pinchedRecently {
+                            // Toque curto parado: desfaz o micro-arrasto
+                            // e seleciona o pino mais próximo, se houver
+                            // um a até ~28pt do toque (área pequena).
+                            offset = lastOffset
+                            selectPin(at: value.location, geo: geo.size,
+                                      side: side, level: level)
+                        } else {
+                            lastOffset = offset
+                        }
+                    }
+            )
+            .simultaneousGesture(
+                MagnificationGesture()
+                    .onChanged { value in
+                        lastPinchAt = Date()
+                        scale = min(4, max(1, lastScale * value))
+                    }
+                    .onEnded { _ in
+                        lastPinchAt = Date()
+                        lastScale = scale
+                        // Reancora o arrastar no ponto atual pra imagem
+                        // não pular depois da pinça.
+                        lastOffset = offset
+                    }
+            )
+        }
+    }
+
+    private func selectPin(at point: CGPoint, geo: CGSize,
+                           side: CGFloat, level: SnapshotLevel) {
+        var best: Person? = nil
+        var bestDistance: CGFloat = 28
+        for person in pinned {
+            guard let fraction = snapshotFraction(
+                latitude: person.latitude ?? 0,
+                longitude: person.longitude ?? 0,
+                level: level) else { continue }
+            let pinPoint = screenPoint(fraction: fraction, geo: geo,
+                                       side: side)
+            let distance = hypot(point.x - pinPoint.x,
+                                 point.y - pinPoint.y)
+            if distance < bestDistance {
+                bestDistance = distance
+                best = person
+            }
+        }
+        if let best = best {
+            selectedPerson = best
         }
     }
 

@@ -345,6 +345,11 @@ func formatHours(_ hours: Double) -> String {
     return String(format: "%.1fh", hours).replacingOccurrences(of: ".", with: ",")
 }
 
+// Ano SEM separador de milhar: 2026, nunca 2.026. Interpolar um Int
+// direto num Text/Label faz o SwiftUI formatar com agrupamento no
+// pt-BR ("2.026"), então ano na tela sempre passa por aqui.
+func formatYear(_ year: Int) -> String { String(year) }
+
 let monthFormatter: DateFormatter = {
     let f = DateFormatter()
     f.locale = Locale(identifier: "pt_BR")
