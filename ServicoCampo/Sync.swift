@@ -398,8 +398,8 @@ final class SyncEngine: NSObject, ObservableObject, NSFilePresenter {
                                       NSMetadataItemFSNameKey, fileName)
         query.operationQueue = .main
         let center = NotificationCenter.default
-        for name in [NSMetadataQuery.didFinishGatheringNotification,
-                     NSMetadataQuery.didUpdateNotification] {
+        for name in [Notification.Name.NSMetadataQueryDidFinishGathering,
+                     Notification.Name.NSMetadataQueryDidUpdate] {
             let observer = center.addObserver(forName: name, object: query,
                                               queue: .main) { [weak self] _ in
                 // Mudou no outro aparelho: sincroniza sozinho.
