@@ -71,6 +71,7 @@ struct AppearanceView: View {
     @State private var pickingFolder = false
     @State private var importingBackup = false
     @State private var syncMessage = ""
+    @State private var exportItem: ExportItem? = nil
 
     private var prefs: Prefs { store.data.prefs }
 
@@ -120,9 +121,12 @@ struct AppearanceView: View {
                                          size: 17 * prefs.fontScale))
                 }
                 Section("Sincronização entre aparelhos") {
-                    Text(sync.status)
-                        .font(.footnote)
-                        .foregroundColor(.secondary)
+                    HStack(spacing: 8) {
+                        if sync.isSyncing { ProgressView() }
+                        Text(sync.status)
+                            .font(.footnote)
+                            .foregroundColor(.secondary)
+                    }
                     if let folder = sync.folderName {
                         LabeledContent("Pasta", value: folder)
                     }
@@ -150,10 +154,14 @@ struct AppearanceView: View {
                         .foregroundColor(.secondary)
                 }
                 Section("Backup") {
-                    if let url = sync.exportURL(store: store) {
-                        ShareLink(item: url) {
-                            Label("Exportar backup", systemImage: "square.and.arrow.up")
+                    // Gerado só ao tocar, fora da thread principal —
+                    // antes era refeito a cada redesenho desta tela.
+                    Button {
+                        sync.prepareExport(store: store) { url in
+                            if let url = url { exportItem = ExportItem(url: url) }
                         }
+                    } label: {
+                        Label("Exportar backup", systemImage: "square.and.arrow.up")
                     }
                     Button {
                         importingBackup = true
@@ -182,8 +190,27 @@ struct AppearanceView: View {
             .fileImporter(isPresented: $importingBackup,
                           allowedContentTypes: [.json]) { result in
                 if case .success(let url) = result {
-                    syncMessage = sync.importBackup(from: url, store: store)
+                    sync.importBackup(from: url, store: store) { message in
+                        syncMessage = message
+                    }
                 }
+            }
+            .sheet(item: $exportItem) { item in
+                NavigationStack {
+                    VStack(spacing: 16) {
+                        Text("Backup pronto pra compartilhar ou salvar onde quiser.")
+                            .multilineTextAlignment(.center)
+                        ShareLink(item: item.url) {
+                            Label("Compartilhar backup",
+                                  systemImage: "square.and.arrow.up")
+                        }
+                        .buttonStyle(.borderedProminent)
+                    }
+                    .padding()
+                    .navigationTitle("Exportar backup")
+                    .navigationBarTitleDisplayMode(.inline)
+                }
+                .presentationDetents([.medium])
             }
         }
     }
@@ -334,4 +361,9 @@ struct WolSearchView: View {
         UserDefaults.standard.set(recents, forKey: recentsKey)
         webSheet = WebSheet(url: JWLinks.wolSearch(term), title: term)
     }
+}
+
+struct ExportItem: Identifiable {
+    let id = UUID()
+    let url: URL
 }

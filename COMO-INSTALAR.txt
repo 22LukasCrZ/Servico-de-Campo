@@ -1,3 +1,39 @@
+ATUALIZAÇÃO (sincronização fluida + arrastar nas revisitas)
+=============================================================
+1. No repo servico-campo: Add file > Upload files, arrasta o conteúdo
+   extraído do ZIP novo por cima do antigo e clica Commit changes.
+2. No Codemagic: Start new build (branch main) e baixa o
+   ServicoCampo.ipa novo.
+3. No Sideloadly: instala POR CIMA, sem apagar o app, NOS DOIS
+   aparelhos (iPhone e iPad) — dados e mapas continuam, e renova
+   os 7 dias. A mesma pasta do iCloud Drive continua escolhida;
+   não precisa escolher de novo.
+
+O que mudou:
+- SINCRONIZAÇÃO FLUIDA: o trabalho de sincronizar saiu da tela
+  (não trava mais a interface), mudanças seguidas são agrupadas,
+  o arquivo só é reescrito quando algo realmente mudou, e o app
+  percebe sozinho quando o outro aparelho alterou algo — sem
+  precisar fechar e abrir. Se o iCloud ainda estiver baixando a
+  versão do outro aparelho, o app espera e tenta de novo sozinho,
+  sem sobrescrever nada. O status em Aparência > Sincronização
+  mostra o que está acontecendo (sincronizando / sincronizado há
+  X min / aguardando o iCloud / erro com o motivo). Revisitas e
+  estudos (ficha, anotações, datas e pino) sincronizam junto,
+  como já sincronizavam.
+- ARRASTAR NAS REVISITAS (estilo WhatsApp): na lista de Revisitas
+  e estudos, arrasta a pessoa pro lado pra revelar "Apagar"
+  (vermelho, pede confirmação) e "Virar estudo" / "Virar revisita"
+  (roxo/verde-azulado). A conversão mantém ficha, anotações,
+  endereço, datas e pino; a cor do pino acompanha o novo tipo e
+  sincroniza pros dois aparelhos.
+
+Teste: edita uma revisita num aparelho com o app aberto no outro e
+confere se aparece sozinho em alguns segundos; arrasta uma revisita
+pro lado e transforma em estudo.
+
+----------------------------------------------------------------
+
 ATUALIZAÇÃO (mapa offline do Maranhão inteiro + detalhe por cidade)
 ====================================================================
 1. No repo servico-campo: Add file > Upload files, arrasta o conteúdo

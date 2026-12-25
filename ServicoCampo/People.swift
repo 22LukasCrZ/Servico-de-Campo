@@ -7,6 +7,7 @@ struct PeopleView: View {
     @State private var search = ""
     @State private var editing: Person? = nil
     @State private var showMap = false
+    @State private var pendingDelete: Person? = nil
 
     private var filtered: [Person] {
         let people = store.data.people.sorted {
@@ -50,12 +51,44 @@ struct PeopleView: View {
                             }
                         }
                     }
-                }
-                .onDelete { offsets in
-                    for index in offsets {
-                        store.deletePerson(filtered[index])
+                    // Arrastar pro lado (estilo WhatsApp): apagar e
+                    // transformar revisita em estudo (ou o contrário).
+                    // allowsFullSwipe desligado pra não apagar sem querer.
+                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                        Button(role: .destructive) {
+                            pendingDelete = person
+                        } label: {
+                            Label("Apagar", systemImage: "trash.fill")
+                        }
+                        Button {
+                            convert(person)
+                        } label: {
+                            Label(person.kind == .estudo
+                                  ? "Virar revisita" : "Virar estudo",
+                                  systemImage: person.kind == .estudo
+                                  ? "arrow.uturn.backward.circle.fill"
+                                  : "book.fill")
+                        }
+                        .tint(person.kind == .estudo ? .teal : .purple)
                     }
                 }
+            }
+            .confirmationDialog(
+                pendingDelete.map { "Apagar \($0.name)?" } ?? "Apagar?",
+                isPresented: Binding(
+                    get: { pendingDelete != nil },
+                    set: { if !$0 { pendingDelete = nil } }),
+                titleVisibility: .visible
+            ) {
+                Button("Apagar", role: .destructive) {
+                    if let person = pendingDelete {
+                        withAnimation { store.deletePerson(person) }
+                    }
+                    pendingDelete = nil
+                }
+                Button("Cancelar", role: .cancel) { pendingDelete = nil }
+            } message: {
+                Text("A ficha, as anotações e o pino no mapa serão apagados dos dois aparelhos na sincronização.")
             }
             .navigationTitle("Revisitas e estudos")
             .searchable(text: $search, prompt: "Buscar nome ou endereço")
@@ -85,6 +118,16 @@ struct PeopleView: View {
                 PeopleMapView()
             }
         }
+    }
+
+    // Transformar revisita em estudo (ou o contrário) preservando a
+    // ficha inteira: anotações, histórico, endereço, datas e pino.
+    // A cor do pino e o lembrete acompanham o novo tipo, e a mudança
+    // sincroniza como qualquer edição (updatedAt novo no upsert).
+    private func convert(_ person: Person) {
+        var updated = person
+        updated.kind = person.kind == .estudo ? .revisita : .estudo
+        withAnimation { store.upsert(updated) }
     }
 }
 

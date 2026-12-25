@@ -16,7 +16,8 @@ struct ServicoCampoApp: App {
                 .environment(\.font, appFont)
                 .onAppear { sync.attach(store: store) }
                 .onChange(of: scenePhase) { _, phase in
-                    if phase == .active { sync.scheduleSync() }
+                    if phase == .active { sync.scheduleSync(delay: 0.5) }
+                    if phase == .background { sync.syncNow() }
                 }
         }
     }
